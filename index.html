@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<meta name="theme-color" content="#F8F9FA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>一本日记</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+--bg:#F8F9FA;--bg2:#EEF1F4;--bg3:#E2E6EA;--card:#FFFFFF;
+--text:#2C3E50;--text2:#5A6B7A;--text3:#95A5B5;
+--primary:#3ECFC8;--primary-light:#E8FAF9;--primary-dark:#2BA8A2;
+--accent:#5AB8B2;--accent-light:#E0F5F3;
+--border:#E8ECF0;--shadow:0 2px 8px rgba(0,0,0,0.06);
+--shadow2:0 4px 16px rgba(0,0,0,0.1);
+--radius:14px;--radius-sm:10px;--radius-lg:20px;
+--nav-h:60px;--top-h:52px;--font:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+--today-bg:#3ECFC8;--danger:#FF6B6B;--income:#4CAF50;--expense:#FF7043;
+}
+[data-theme="dark"]{
+--bg:#1A1D23;--bg2:#22262E;--bg3:#2A2F38;--card:#2C3038;
+--text:#E0E4E8;--text2:#A0AAB4;--text3:#6B7580;
+--primary:#3ECFC8;--primary-light:#1A2E2D;--primary-dark:#2BA8A2;
+--accent:#5AB8B2;--accent-light:#1A2E2A;
+--border:#363B44;--shadow:0 2px 8px rgba(0,0,0,0.2);
+--shadow2:0 4px 16px rgba(0,0,0,0.3);
+--today-bg:#3ECFC8;
+}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);font-size:15px;line-height:1.6;overflow:hidden}
+#root{max-width:480px;margin:0 auto;height:100%;position:relative;overflow:hidden;background:var(--bg)}
+.page{position:absolute;top:0;left:0;width:100%;height:100%;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;background:var(--bg);padding-bottom:calc(var(--nav-h) + 16px)}
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:200;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+.modal-box{background:var(--card);border-radius:var(--radius-lg);padding:24px;width:90%;max-width:360px;max-height:80vh;overflow-y:auto;animation:slideUp .3s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+/* Bottom Nav */
+.bottom-nav{position:absolute;bottom:0;left:0;right:0;height:var(--nav-h);background:var(--card);border-top:1px solid var(--border);display:flex;z-index:100;box-shadow:0 -2px 10px rgba(0,0,0,0.04)}
+.bottom-nav .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--text3);font-size:10px;transition:color .2s;border:none;background:none;font-family:var(--font)}
+.bottom-nav .nav-item.active{color:var(--primary)}
+.bottom-nav .nav-item svg{width:24px;height:24px}
+
+/* Calendar */
+.cal-header{display:flex;align-items:center;justify-content:space-between;padding:10px 20px 12px}
+.cal-header .month-title{font-size:20px;font-weight:700;color:var(--text)}
+.cal-header .nav-arrow{width:34px;height:34px;border:none;background:var(--card);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow);color:var(--text2);font-size:16px;transition:transform .15s}
+.cal-header .nav-arrow:active{transform:scale(0.9)}
+.weekdays{display:grid;grid-template-columns:repeat(7,1fr);padding:0 10px;margin-bottom:4px}
+.weekdays span{text-align:center;font-size:12px;color:var(--text3);font-weight:500;padding:4px 0}
+.days-grid{display:grid;grid-template-columns:repeat(7,1fr);padding:0 10px;gap:2px}
+.day-cell{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;border-radius:var(--radius-sm);transition:background .15s;position:relative;min-height:44px;padding:2px}
+.day-cell:active{background:var(--primary-light)}
+.day-cell .day-num{font-size:14px;font-weight:500;color:var(--text);line-height:1.2}
+.day-cell.other-month .day-num{color:var(--text3);opacity:0.5}
+.day-cell.today .day-num{background:var(--today-bg);color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.day-cell.has-diary{background:var(--primary-light)}
+.day-cell .lunar-text{font-size:9px;color:var(--text3);line-height:1;margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day-cell .diary-dot{width:5px;height:5px;border-radius:50%;background:var(--primary);margin-top:1px}
+.day-cell .amount-text{font-size:8px;color:var(--expense);line-height:1;margin-top:1px}
+
+/* FAB */
+.fab{position:fixed;bottom:calc(var(--nav-h) + 20px);right:20px;width:56px;height:56px;border-radius:50%;background:var(--primary);color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(62,207,200,0.4);display:flex;align-items:center;justify-content:center;z-index:90;transition:transform .2s}
+.fab:active{transform:scale(0.9)}
+.fab svg{width:26px;height:26px}
+
+/* Editor Full Screen */
+.editor-fullscreen{position:fixed;top:0;left:0;right:0;bottom:0;background:var(--bg);z-index:150;display:flex;flex-direction:column;animation:slideUp .3s}
+.editor-topbar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--border);min-height:48px}
+.editor-topbar .et-left,.editor-topbar .et-right{display:flex;align-items:center;gap:8px}
+.editor-topbar .et-center{font-size:15px;font-weight:600;color:var(--text);cursor:pointer}
+.editor-topbar .et-btn{width:36px;height:36px;border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--text2);transition:background .15s}
+.editor-topbar .et-btn:active{background:var(--border)}
+.editor-topbar .et-btn.bookmark-active{color:var(--primary)}
+.editor-body{flex:1;overflow-y:auto;padding:16px}
+.editor-body textarea{width:100%;min-height:200px;border:none;background:transparent;color:var(--text);font-size:15px;line-height:1.8;resize:none;outline:none;font-family:var(--font)}
+.editor-footer{padding:12px 16px;background:var(--card);border-top:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.editor-footer .ef-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:var(--card);color:var(--text2);font-size:13px;cursor:pointer;display:flex;align-items:center;gap:4px;font-family:var(--font)}
+.editor-footer .ef-btn:active{background:var(--bg2)}
+.editor-footer .ef-btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.editor-footer .ef-save{margin-left:auto;padding:8px 24px;border-radius:20px;border:none;background:var(--primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font)}
+.editor-footer .ef-save:active{opacity:0.8}
+.word-count{font-size:11px;color:var(--text3)}
+
+/* Weather grid */
+.weather-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;padding:12px 0}
+.weather-item{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:6px;border-radius:8px;transition:background .15s}
+.weather-item:active{background:var(--primary-light)}
+.weather-item.selected{background:var(--primary-light);border:1px solid var(--primary)}
+.weather-item svg{width:28px;height:28px}
+.weather-item span{font-size:9px;color:var(--text3)}
+
+/* Image upload */
+.img-upload-area{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.img-thumb{width:72px;height:72px;border-radius:8px;overflow:hidden;position:relative}
+.img-thumb img{width:100%;height:100%;object-fit:cover}
+.img-thumb .img-del{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,0.5);color:#fff;border:none;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.img-add-btn{width:72px;height:72px;border-radius:8px;border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text3);font-size:24px;background:none}
+
+/* Accounting */
+.acc-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px 16px}
+.acc-summary-card{background:var(--card);border-radius:var(--radius-sm);padding:12px;text-align:center;box-shadow:var(--shadow)}
+.acc-summary-card .label{font-size:11px;color:var(--text3);margin-bottom:4px}
+.acc-summary-card .value{font-size:18px;font-weight:700}
+.acc-summary-card .value.income{color:var(--income)}
+.acc-summary-card .value.expense{color:var(--expense)}
+.acc-summary-card .value.balance{color:var(--primary)}
+.acc-form{background:var(--card);margin:12px 16px;border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.acc-form .form-row{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.acc-form .form-row label{font-size:13px;color:var(--text2);min-width:50px}
+.acc-form input,.acc-form select{flex:1;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:14px;color:var(--text);background:var(--bg);outline:none;font-family:var(--font)}
+.acc-form input:focus,.acc-form select:focus{border-color:var(--primary)}
+.acc-tabs{display:flex;gap:0;margin-bottom:12px;border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.acc-tabs .tab{flex:1;padding:8px;text-align:center;font-size:13px;cursor:pointer;border:none;background:var(--bg);color:var(--text2);font-family:var(--font);transition:all .2s}
+.acc-tabs .tab.active{background:var(--primary);color:#fff}
+.cat-grid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.cat-item{padding:6px 12px;border-radius:16px;border:1px solid var(--border);font-size:12px;cursor:pointer;background:var(--bg);color:var(--text2);transition:all .15s}
+.cat-item.selected{background:var(--primary);color:#fff;border-color:var(--primary)}
+.tx-list{padding:0 16px}
+.tx-group-header{font-size:13px;color:var(--text3);font-weight:500;padding:12px 0 6px;border-bottom:1px solid var(--border)}
+.tx-item{display:flex;align-items:center;padding:12px 0;border-bottom:1px solid var(--border);gap:12px}
+.tx-item .tx-icon{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;background:var(--primary-light)}
+.tx-item .tx-info{flex:1}
+.tx-item .tx-cat{font-size:14px;font-weight:500;color:var(--text)}
+.tx-item .tx-note{font-size:12px;color:var(--text3)}
+.tx-item .tx-amount{font-size:15px;font-weight:600}
+.tx-item .tx-amount.income{color:var(--income)}
+.tx-item .tx-amount.expense{color:var(--expense)}
+
+/* Stats */
+.stats-section{padding:12px 16px}
+.stats-card{background:var(--card);border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.stats-card h3{font-size:14px;font-weight:600;color:var(--text);margin-bottom:12px}
+
+/* Settings */
+.settings-list{padding:16px}
+.settings-group{background:var(--card);border-radius:var(--radius);margin-bottom:12px;box-shadow:var(--shadow);overflow:hidden}
+.settings-item{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+.settings-item:last-child{border-bottom:none}
+.settings-item .si-label{font-size:14px;color:var(--text)}
+.settings-item .si-value{font-size:13px;color:var(--text3)}
+.settings-item .si-arrow{color:var(--text3);font-size:14px}
+.toggle-switch{width:44px;height:24px;border-radius:12px;background:var(--border);position:relative;cursor:pointer;transition:background .2s;border:none}
+.toggle-switch.on{background:var(--primary)}
+.toggle-switch::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,0.2)}
+.toggle-switch.on::after{transform:translateX(20px)}
+
+/* Toast */
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 24px;border-radius:20px;font-size:14px;z-index:999;animation:toastIn .3s ease}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(-10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* Dropdown */
+.dropdown{position:absolute;top:100%;right:0;background:var(--card);border-radius:var(--radius-sm);box-shadow:var(--shadow2);min-width:140px;z-index:210;overflow:hidden;animation:fadeIn .15s}
+.dropdown .dd-item{padding:10px 16px;font-size:14px;color:var(--text);cursor:pointer;display:flex;align-items:center;gap:8px;border:none;background:none;width:100%;text-align:left;font-family:var(--font)}
+.dropdown .dd-item:active{background:var(--bg2)}
+
+/* Time Picker */
+.time-picker-modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:fadeIn .2s}
+.time-picker-box{background:var(--card);border-radius:var(--radius-lg);padding:24px;width:300px;text-align:center}
+.time-display{font-size:42px;font-weight:300;color:var(--text);cursor:pointer;letter-spacing:2px;margin-bottom:16px}
+.time-display .time-sep{color:var(--primary)}
+.time-display .time-active{color:var(--primary);font-weight:500}
+
+/* Date Picker */
+.date-picker-modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:300;display:flex;align-items:center;justify-content:center;animation:fadeIn .2s}
+.date-picker-box{background:var(--card);border-radius:var(--radius-lg);padding:20px;width:90%;max-width:340px}
+
+/* Detail modal */
+.detail-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px}
+.detail-row .dl{color:var(--text3)}
+.detail-row .dr{color:var(--text);font-weight:500}
+
+/* Confirm dialog */
+.confirm-dialog{text-align:center}
+.confirm-dialog p{margin:12px 0 20px;font-size:15px;color:var(--text)}
+.confirm-dialog .btns{display:flex;gap:12px;justify-content:center}
+.confirm-dialog .btn-cancel,.confirm-dialog .btn-ok{padding:8px 28px;border-radius:20px;border:none;font-size:14px;cursor:pointer;font-family:var(--font)}
+.confirm-dialog .btn-cancel{background:var(--bg2);color:var(--text2)}
+.confirm-dialog .btn-ok{background:var(--danger);color:#fff}
+
+/* Month header for accounting */
+.month-switcher{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px 16px}
+.month-switcher .ms-title{font-size:18px;font-weight:700;color:var(--text)}
+.month-switcher .ms-arrow{width:30px;height:30px;border:none;background:var(--card);border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text2);box-shadow:var(--shadow)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+
+// === Lunar Calendar ===
+const Lunar = (() => {
+  const lunarInfo = [0x04bd8,0x04ae0,0x0a570,0x054d5,0x0d260,0x0d950,0x16554,0x056a0,0x09ad0,0x055d2,0x04ae0,0x0a5b6,0x0a4d0,0x0d250,0x1d255,0x0b540,0x0d6a0,0x0ada2,0x095b0,0x14977,0x04970,0x0a4b0,0x0b4b5,0x06a50,0x06d40,0x1ab54,0x02b60,0x09570,0x052f2,0x04970,0x06566,0x0d4a0,0x0ea50,0x16a95,0x05ad0,0x02b60,0x186e3,0x092e0,0x1c8d7,0x0c950,0x0d4a0,0x1d8a6,0x0b550,0x056a0,0x1a5b4,0x025d0,0x092d0,0x0d2b2,0x0a950,0x0b557,0x06ca0,0x0b550,0x15355,0x04da0,0x0a5b0,0x14573,0x052b0,0x0a9a8,0x0e950,0x06aa0,0x0aea6,0x0ab50,0x04b60,0x0aae4,0x0a570,0x05260,0x0f263,0x0d950,0x05b57,0x056a0,0x096d0,0x04dd5,0x04ad0,0x0a4d0,0x0d4d4,0x0d250,0x0d558,0x0b540,0x0b6a0,0x195a6,0x095b0,0x049b0,0x0a974,0x0a4b0,0x0b27a,0x06a50,0x06d40,0x0af46,0x0ab60,0x09570,0x04af5,0x04970,0x064b0,0x074a3,0x0ea50,0x06b58,0x05ac0,0x0ab60,0x096d5,0x092e0,0x0c960,0x0d954,0x0d4a0,0x0da50,0x07552,0x056a0,0x0abb7,0x025d0,0x092d0,0x0cab5,0x0a950,0x0b4a0,0x0baa4,0x0ad50,0x055d9,0x04ba0,0x0a5b0,0x15176,0x052b0,0x0a930,0x07954,0x06aa0,0x0ad50,0x05b52,0x04b60,0x0a6e6,0x0a4e0,0x0d260,0x0ea65,0x0d530,0x05aa0,0x076a3,0x09bd0,0x04a60,0x0a155,0x0a170,0x0a4b0,0x1d263,0x0b240];
+  const Gan = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+  const Zhi = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+  const nStr1 = ['日','一','二','三','四','五','六','七','八','九','十'];
+  const nStr2 = ['初','十','廿','卅'];
+  const monthName = ['正','二','三','四','五','六','七','八','九','十','冬','腊'];
+  function lYearDays(y){let s=348;for(let i=0x8000;i>0x8;i>>=1)s+=(lunarInfo[y-1900]&i)?1:0;return s+leapDays(y)}
+  function leapMonth(y){return lunarInfo[y-1900]&0xf}
+  function leapDays(y){if(leapMonth(y))return(lunarInfo[y-1900]&0x10000)?30:29;return 0}
+  function monthDays(y,m){return(lunarInfo[y-1900]&(0x10000>>m))?30:29}
+  function toLunar(yy,mm,dd){
+    let baseDate=new Date(1900,0,31);let objDate=new Date(yy,mm-1,dd);
+    let offset=Math.floor((objDate-baseDate)/86400000);
+    let y=1900,temp=0;
+    for(;y<2101&&offset>0;y++){temp=lYearDays(y);offset-=temp}
+    if(offset<0){offset+=temp;y--}
+    let m=leapMonth(y);let isLeap=false;
+    for(let i=1;i<13&&offset>0;i++){
+      if(m>0&&i===(m+1)&&!isLeap){--i;isLeap=true;temp=leapDays(y)}
+      else{temp=monthDays(y,i)}
+      if(isLeap&&i===(m+1))isLeap=false;
+      offset-=temp;
+    }
+    if(offset===0&&m>0&&i===m+1){if(isLeap)isLeap=false;else{isLeap=true;--i}}
+    if(offset<0){offset+=temp;--i}
+    return{year:y,month:i,day:offset+1,isLeap};
+  }
+  function toCnDay(d){
+    let s;
+    switch(d){case 10:s='初十';break;case 20:s='二十';break;case 30:s='三十';break;
+    default:s=nStr2[Math.floor(d/10)]+nStr1[d%10]}
+    return s;
+  }
+  function toCnMonth(m){return monthName[m-1]+'月'}
+  function toGanZhi(y){let g=Gan[(y-4)%10];let z=Zhi[(y-4)%12];return g+z}
+  function getSolarTerm(mm, dd, yy) {
+    const sTermInfo = [0,21208,42467,63836,85337,107014,128867,150921,173149,195551,218072,240693,263343,285989,308563,331033,353350,375494,397447,419210,440795,462224,483532,504758];
+    const sFtv = ['小寒','大寒','立春','雨水','惊蛰','春分','清明','谷雨','立夏','小满','芒种','夏至','小暑','大暑','立秋','处暑','白露','秋分','寒露','霜降','立冬','小雪','大雪','冬至'];
+    return null;
+  }
+  function getDisplay(yy,mm,dd){
+    try{
+      const l=toLunar(yy,mm,dd);
+      if(l.day===1) return toCnMonth(l.month);
+      return toCnDay(l.day);
+    }catch(e){return ''}
+  }
+  return{toLunar,getDisplay,toGanZhi,toCnDay,toCnMonth};
+})();
+
+// === Storage Helpers ===
+const LS={
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}
+};
+
+// === Date Helpers ===
+const pad=(n)=>String(n).padStart(2,'0');
+const dateKey=(d)=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>dateKey(new Date());
+const DAYS=['日','一','二','三','四','五','六'];
+const MONTHS=['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+
+// === Weather Icons (SVG) ===
+const WEATHER_TYPES=[
+  {key:'sunny',label:'晴',color:'#FFB800'},
+  {key:'cloudy',label:'多云',color:'#90A4AE'},
+  {key:'overcast',label:'阴',color:'#78909C'},
+  {key:'light_rain',label:'小雨',color:'#4FC3F7'},
+  {key:'rain',label:'中雨',color:'#29B6F6'},
+  {key:'heavy_rain',label:'大雨',color:'#0288D1'},
+  {key:'thunder',label:'雷',color:'#FFA726'},
+  {key:'snow',label:'雪',color:'#B3E5FC'},
+  {key:'fog',label:'雾',color:'#B0BEC5'},
+  {key:'sand',label:'沙尘',color:'#D4A056'},
+  {key:'haze',label:'霾',color:'#8D6E63'},
+  {key:'hail',label:'冰雹',color:'#7E57C2'},
+  {key:'typhoon',label:'台风',color:'#EF5350'},
+  {key:'unknown',label:'未知',color:'#9E9E9E'}
+];
+
+function WeatherIcon({type,size=28}){
+  const s=size;
+  const icons={
+    sunny:<svg width={s} height={s} viewBox="0 0 32 32"><circle cx="16" cy="16" r="6" fill="#FFB800"/><g stroke="#FFB800" strokeWidth="2" strokeLinecap="round">{[0,45,90,135,180,225,270,315].map(a=><line key={a} x1="16" y1="4" x2="16" y2="7" transform={`rotate(${a} 16 16)`}/>)}</g></svg>,
+    cloudy:<svg width={s} height={s} viewBox="0 0 32 32"><circle cx="12" cy="12" r="5" fill="#FFB800" opacity="0.7"/><path d="M8 22a6 6 0 0 1 6-6h2a5 5 0 0 1 10 0 4 4 0 0 1 0 8H10a4 4 0 0 1-2-2z" fill="#90A4AE"/></svg>,
+    overcast:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 22a6 6 0 0 1 6-6h4a5 5 0 0 1 10 0 4 4 0 0 1 0 8H8a4 4 0 0 1-2-2z" fill="#78909C"/></svg>,
+    light_rain:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 18a5 5 0 0 1 5-5h3a4 4 0 0 1 8 0 3 3 0 0 1 0 6H8a3 3 0 0 1-2-1z" fill="#90A4AE"/><line x1="10" y1="22" x2="9" y2="26" stroke="#4FC3F7" strokeWidth="1.5" strokeLinecap="round"/><line x1="16" y1="22" x2="15" y2="26" stroke="#4FC3F7" strokeWidth="1.5" strokeLinecap="round"/><line x1="22" y1="22" x2="21" y2="26" stroke="#4FC3F7" strokeWidth="1.5" strokeLinecap="round"/></svg>,
+    rain:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 16a5 5 0 0 1 5-5h3a4 4 0 0 1 8 0 3 3 0 0 1 0 6H8a3 3 0 0 1-2-1z" fill="#78909C"/><line x1="9" y1="20" x2="7" y2="26" stroke="#29B6F6" strokeWidth="1.5" strokeLinecap="round"/><line x1="14" y1="20" x2="12" y2="26" stroke="#29B6F6" strokeWidth="1.5" strokeLinecap="round"/><line x1="19" y1="20" x2="17" y2="26" stroke="#29B6F6" strokeWidth="1.5" strokeLinecap="round"/><line x1="24" y1="20" x2="22" y2="26" stroke="#29B6F6" strokeWidth="1.5" strokeLinecap="round"/></svg>,
+    heavy_rain:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 14a5 5 0 0 1 5-5h3a4 4 0 0 1 8 0 3 3 0 0 1 0 6H8a3 3 0 0 1-2-1z" fill="#546E7A"/><line x1="8" y1="18" x2="5" y2="27" stroke="#0288D1" strokeWidth="2" strokeLinecap="round"/><line x1="14" y1="18" x2="11" y2="27" stroke="#0288D1" strokeWidth="2" strokeLinecap="round"/><line x1="20" y1="18" x2="17" y2="27" stroke="#0288D1" strokeWidth="2" strokeLinecap="round"/><line x1="26" y1="18" x2="23" y2="27" stroke="#0288D1" strokeWidth="2" strokeLinecap="round"/></svg>,
+    thunder:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 14a5 5 0 0 1 5-5h3a4 4 0 0 1 8 0 3 3 0 0 1 0 6H8a3 3 0 0 1-2-1z" fill="#78909C"/><polygon points="16,17 13,23 16,23 14,29 21,21 17,21 20,17" fill="#FFA726"/></svg>,
+    snow:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 16a5 5 0 0 1 5-5h3a4 4 0 0 1 8 0 3 3 0 0 1 0 6H8a3 3 0 0 1-2-1z" fill="#90A4AE"/><circle cx="10" cy="23" r="1.5" fill="#B3E5FC"/><circle cx="16" cy="25" r="1.5" fill="#B3E5FC"/><circle cx="22" cy="22" r="1.5" fill="#B3E5FC"/><circle cx="13" cy="27" r="1" fill="#B3E5FC"/></svg>,
+    fog:<svg width={s} height={s} viewBox="0 0 32 32"><line x1="6" y1="12" x2="26" y2="12" stroke="#B0BEC5" strokeWidth="2" strokeLinecap="round"/><line x1="8" y1="16" x2="24" y2="16" stroke="#B0BEC5" strokeWidth="2" strokeLinecap="round"/><line x1="6" y1="20" x2="26" y2="20" stroke="#B0BEC5" strokeWidth="2" strokeLinecap="round"/><line x1="10" y1="24" x2="22" y2="24" stroke="#B0BEC5" strokeWidth="2" strokeLinecap="round"/></svg>,
+    sand:<svg width={s} height={s} viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="#D4A056" opacity="0.3"/><path d="M10 14 Q16 10 22 14 Q16 18 10 14" fill="#D4A056" opacity="0.6"/><line x1="8" y1="20" x2="24" y2="20" stroke="#D4A056" strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/><line x1="10" y1="24" x2="22" y2="24" stroke="#D4A056" strokeWidth="1.5" strokeLinecap="round" opacity="0.3"/></svg>,
+    haze:<svg width={s} height={s} viewBox="0 0 32 32"><rect x="4" y="10" width="24" height="14" rx="3" fill="#8D6E63" opacity="0.25"/><line x1="8" y1="15" x2="24" y2="15" stroke="#8D6E63" strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/><line x1="6" y1="19" x2="26" y2="19" stroke="#8D6E63" strokeWidth="1.5" strokeLinecap="round" opacity="0.5"/></svg>,
+    hail:<svg width={s} height={s} viewBox="0 0 32 32"><path d="M6 16a5 5 0 0 1 5-5h3a4 4 0 0 1 8 0 3 3 0 0 1 0 6H8a3 3 0 0 1-2-1z" fill="#78909C"/><circle cx="11" cy="23" r="2" fill="#7E57C2"/><circle cx="18" cy="25" r="2" fill="#7E57C2"/><circle cx="24" cy="22" r="1.5" fill="#7E57C2"/></svg>,
+    typhoon:<svg width={s} height={s} viewBox="0 0 32 32"><circle cx="16" cy="16" r="3" fill="#EF5350"/><path d="M16 6 A10 10 0 0 1 26 16" stroke="#EF5350" strokeWidth="2" fill="none" strokeLinecap="round"/><path d="M26 16 A10 10 0 0 1 16 26" stroke="#EF5350" strokeWidth="2" fill="none" strokeLinecap="round"/><path d="M16 26 A10 10 0 0 1 6 16" stroke="#EF5350" strokeWidth="2" fill="none" strokeLinecap="round"/><path d="M6 16 A10 10 0 0 1 16 6" stroke="#EF5350" strokeWidth="2" fill="none" strokeLinecap="round"/></svg>,
+    unknown:<svg width={s} height={s} viewBox="0 0 32 32"><circle cx="16" cy="16" r="10" fill="none" stroke="#9E9E9E" strokeWidth="2"/><text x="16" y="21" textAnchor="middle" fontSize="14" fill="#9E9E9E">?</text></svg>
+  };
+  return icons[type]||icons.unknown;
+}
+
+// === Expense categories ===
+const EXPENSE_CATS=['餐饮','交通','购物','娱乐','住房','医疗','其他'];
+const INCOME_CATS=['工资','兼职','理财'];
+const CAT_ICONS={'餐饮':'🍜','交通':'🚌','购物':'🛍','娱乐':'🎮','住房':'🏠','医疗':'💊','其他':'📦','工资':'💰','兼职':'💼','理财':'📈'};
+
+// === Mood options ===
+const MOODS=[
+  {key:'great',label:'超棒',emoji:'😄'},
+  {key:'good',label:'开心',emoji:'😊'},
+  {key:'ok',label:'一般',emoji:'😐'},
+  {key:'bad',label:'难过',emoji:'😢'},
+  {key:'awful',label:'糟糕',emoji:'😡'}
+];
+
+// === SVG Icons ===
+const Icons = {
+  calendar: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  money: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>,
+  chart: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>,
+  settings: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.68 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  pen: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>,
+  close: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>,
+  bookmark: (filled) => <svg width="20" height="20" viewBox="0 0 24 24" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>,
+  more: <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>,
+  left: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>,
+  right: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 6 15 12 9 18"/></svg>,
+  plus: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
+  download: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>,
+  trash: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
+  info: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>,
+  camera: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>,
+  weather: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>,
+  mood: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+};
+
+// === Main App ===
+const {useState,useEffect,useRef,useCallback,useMemo} = React;
+
+function App(){
+  const [tab,setTab] = useState('calendar');
+  const [theme,setTheme] = useState(LS.get('theme','light'));
+  const [diaries,setDiaries] = useState(LS.get('diaries',{}));
+  const [transactions,setTransactions] = useState(LS.get('transactions',[]));
+  const [budget,setBudget] = useState(LS.get('budget',0));
+  const [toast,setToast] = useState(null);
+  const [editorOpen,setEditorOpen] = useState(false);
+  const [editingDate,setEditingDate] = useState(today());
+
+  useEffect(()=>{document.documentElement.setAttribute('data-theme',theme);LS.set('theme',theme)},[theme]);
+  useEffect(()=>{LS.set('diaries',diaries)},[diaries]);
+  useEffect(()=>{LS.set('transactions',transactions)},[transactions]);
+  useEffect(()=>{LS.set('budget',budget)},[budget]);
+
+  const showToast=(msg)=>{setToast(msg);setTimeout(()=>setToast(null),2000)};
+
+  const saveDiary=(dateKey2,data)=>{
+    setDiaries(prev=>({...prev,[dateKey2]:{...prev[dateKey2],...data,updatedAt:new Date().toISOString()}}));
+    showToast('已保存');
+  };
+
+  const addTransaction=(tx)=>{
+    setTransactions(prev=>[...prev,{...tx,id:Date.now(),createdAt:new Date().toISOString()}]);
+    showToast('已记录');
+  };
+
+  const deleteTransaction=(id)=>{
+    setTransactions(prev=>prev.filter(t=>t.id!==id));
+    showToast('已删除');
+  };
+
+  return (
+    <div>
+      {toast && <div className="toast">{toast}</div>}
+      <div className="page" style={{display:tab==='calendar'?'block':'none'}}>
+        <CalendarPage diaries={diaries} transactions={transactions} onDateClick={(d)=>{setEditingDate(d);setEditorOpen(true)}}/>
+        {editorOpen && <DiaryEditor date={editingDate} diary={diaries[editingDate]||null} onClose={()=>setEditorOpen(false)} onSave={(dk,data)=>saveDiary(dk,data)}/>}
+        <button className="fab" onClick={()=>{setEditingDate(today());setEditorOpen(true)}}>{Icons.pen}</button>
+      </div>
+      <div className="page" style={{display:tab==='accounting'?'block':'none'}}>
+        <AccountingPage transactions={transactions} onAdd={addTransaction} onDelete={deleteTransaction}/>
+      </div>
+      <div className="page" style={{display:tab==='stats'?'block':'none'}}>
+        <StatsPage diaries={diaries} transactions={transactions} budget={budget}/>
+      </div>
+      <div className="page" style={{display:tab==='settings'?'block':'none'}}>
+        <SettingsPage theme={theme} setTheme={setTheme} budget={budget} setBudget={setBudget} diaries={diaries} transactions={transactions} setDiaries={setDiaries} setTransactions={setTransactions}/>
+      </div>
+      <nav className="bottom-nav">
+        {[['calendar',Icons.calendar,'日历'],['accounting',Icons.money,'记账'],['stats',Icons.chart,'统计'],['settings',Icons.settings,'设置']].map(([k,ic,l])=>(
+          <button key={k} className={'nav-item'+(tab===k?' active':'')} onClick={()=>setTab(k)}>{ic}<span>{l}</span></button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+// === Calendar Page ===
+function CalendarPage({diaries,transactions,onDateClick}){
+  const [curMonth,setCurMonth] = useState(()=>{const d=new Date();return{y:d.getFullYear(),m:d.getMonth()}});
+  const todayStr = today();
+
+  const prevMonth=()=>setCurMonth(p=>p.m===0?{y:p.y-1,m:11}:{y:p.y,m:p.m-1});
+  const nextMonth=()=>setCurMonth(p=>p.m===11?{y:p.y+1,m:0}:{y:p.y,m:p.m+1});
+
+  const days = useMemo(()=>{
+    const {y,m}=curMonth;
+    const first=new Date(y,m,1);
+    const last=new Date(y,m+1,0);
+    const startDay=first.getDay();
+    const totalDays=last.getDate();
+    const prevLast=new Date(y,m,0).getDate();
+    const cells=[];
+    for(let i=startDay-1;i>=0;i--)cells.push({d:prevLast-i,m:m-1,y,other:true});
+    for(let i=1;i<=totalDays;i++)cells.push({d:i,m,y,other:false});
+    const rem=7-cells.length%7;
+    if(rem<7)for(let i=1;i<=rem;i++)cells.push({d:i,m:m+1,y,other:true});
+    return cells;
+  },[curMonth]);
+
+  const getDayAmount=(y,m,d)=>{
+    const key=`${y}-${pad(m+1)}-${pad(d)}`;
+    return transactions.filter(t=>t.date===key).reduce((s,t)=>s+(t.type==='expense'?t.amount:0),0);
+  };
+
+  const title=`${curMonth.y}年${curMonth.m+1}月`;
+
+  return (
+    <div>
+      <div className="cal-header">
+        <button className="nav-arrow" onClick={prevMonth}>{Icons.left}</button>
+        <div className="month-title">{title}</div>
+        <button className="nav-arrow" onClick={nextMonth}>{Icons.right}</button>
+      </div>
+      <div className="weekdays">{DAYS.map(d=><span key={d}>{d}</span>)}</div>
+      <div className="days-grid">
+        {days.map((c,i)=>{
+          const key=`${c.y}-${pad(c.m+1)}-${pad(c.d)}`;
+          const isToday=key===todayStr;
+          const hasDiary=diaries[key]&&diaries[key].content;
+          const lunar=Lunar.getDisplay(c.y,c.m+1,c.d);
+          const amount=getDayAmount(c.y,c.m,c.d);
+          return(
+            <div key={i} className={'day-cell'+(c.other?' other-month':'')+(isToday?' today':'')+(hasDiary?' has-diary':'')} onClick={()=>!c.other&&onDateClick(key)}>
+              <div className="day-num">{c.d}</div>
+              {hasDiary && <div className="diary-dot"/>}
+              {amount>0 && <div className="amount-text">¥{amount}</div>}
+              {!hasDiary && amount===0 && <div className="lunar-text">{lunar}</div>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// === Diary Editor ===
+function DiaryEditor({date,diary,onClose,onSave}){
+  const [content,setContent] = useState(diary?.content||'');
+  const [images,setImages] = useState(diary?.images||[]);
+  const [weather,setWeather] = useState(diary?.weather||'');
+  const [mood,setMood] = useState(diary?.mood||'');
+  const [starred,setStarred] = useState(diary?.starred||false);
+  const [showWeather,setShowWeather] = useState(false);
+  const [showMood,setShowMood] = useState(false);
+  const [showMore,setShowMore] = useState(false);
+  const [showDetail,setShowDetail] = useState(false);
+  const [showTimePicker,setShowTimePicker] = useState(false);
+  const [curDate,setCurDate] = useState(date);
+  const [dateObj,setDateObj] = useState(()=>{
+    const parts=date.split('-');
+    const d=new Date(+parts[0],+parts[1]-1,+parts[2]);
+    return d;
+  });
+  const [showDatePicker,setShowDatePicker] = useState(false);
+  const fileRef = useRef(null);
+
+  const createdAt = diary?.createdAt || new Date().toISOString();
+  const updatedAt = diary?.updatedAt || '';
+
+  const handleSave=()=>{
+    onSave(curDate,{content,images,weather,mood,starred,createdAt:diary?.createdAt||new Date().toISOString()});
+  };
+
+  useEffect(()=>{
+    const timer=setTimeout(()=>{if(content||images.length||weather||mood)handleSave()},3000);
+    return()=>clearTimeout(timer);
+  },[content,images,weather,mood,starred]);
+
+  const handleImageUpload=(e)=>{
+    const files=Array.from(e.target.files);
+    const remaining=10-images.length;
+    const toAdd=files.slice(0,remaining);
+    toAdd.forEach(f=>{
+      if(f.size>10*1024*1024)return;
+      const reader=new FileReader();
+      reader.onload=(ev)=>setImages(prev=>[...prev,ev.target.result]);
+      reader.readAsDataURL(f);
+    });
+    e.target.value='';
+  };
+
+  const removeImage=(idx)=>setImages(prev=>prev.filter((_,i)=>i!==idx));
+
+  const exportTxt=()=>{
+    const text=`日期：${curDate}\n天气：${weather}\n心情：${mood}\n\n${content}`;
+    const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`日记_${curDate}.txt`;a.click();
+    URL.revokeObjectURL(url);
+    setShowMore(false);
+  };
+
+  const exportPdf=()=>{
+    setShowMore(false);
+    setTimeout(()=>window.print(),300);
+  };
+
+  const handleTimeConfirm=(h,m)=>{
+    const d=new Date(dateObj);
+    d.setHours(h,m);
+    setDateObj(d);
+    const newKey=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    setCurDate(newKey);
+    setShowTimePicker(false);
+  };
+
+  const handleDateConfirm=(y,m,d)=>{
+    const d2=new Date(dateObj);
+    d2.setFullYear(y,m-1,d);
+    d2.setHours(d2.getHours(),d2.getMinutes());
+    setDateObj(d2);
+    const newKey=`${y}-${pad(m)}-${pad(d)}`;
+    setCurDate(newKey);
+    setShowDatePicker(false);
+  };
+
+  const timeStr=`${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
+  const dateStr=`${dateObj.getMonth()+1}月${dateObj.getDate()}日`;
+
+  return (
+    <div className="editor-fullscreen">
+      <div className="editor-topbar">
+        <div className="et-left">
+          <button className="et-btn" onClick={()=>{handleSave();onClose()}}>{Icons.close}</button>
+        </div>
+        <div className="et-center" onClick={()=>setShowDatePicker(true)}>
+          {dateStr} {timeStr}
+        </div>
+        <div className="et-right">
+          <button className={'et-btn'+(starred?' bookmark-active':'')} onClick={()=>setStarred(!starred)}>{Icons.bookmark(starred)}</button>
+          <div style={{position:'relative'}}>
+            <button className="et-btn" onClick={()=>setShowMore(!showMore)}>{Icons.more}</button>
+            {showMore && <div className="dropdown">
+              <button className="dd-item" onClick={()=>{setShowDetail(true);setShowMore(false)}}>{Icons.info} 详情</button>
+              <button className="dd-item" onClick={exportTxt}>{Icons.download} 导出TXT</button>
+              <button className="dd-item" onClick={exportPdf}>{Icons.download} 导出PDF</button>
+            </div>}
+          </div>
+        </div>
+      </div>
+      <div className="editor-body">
+        <textarea value={content} onChange={e=>setContent(e.target.value)} placeholder="写下今天的日记..."/>
+        {showWeather && <div style={{marginTop:12}}>
+          <div style={{fontSize:13,color:'var(--text3)',marginBottom:8}}>选择天气</div>
+          <div className="weather-grid">
+            {WEATHER_TYPES.map(w=><div key={w.key} className={'weather-item'+(weather===w.key?' selected':'')} onClick={()=>{setWeather(w.key);setShowWeather(false)}}>
+              <WeatherIcon type={w.key}/><span>{w.label}</span>
+            </div>)}
+          </div>
+        </div>}
+        {showMood && <div style={{marginTop:12}}>
+          <div style={{fontSize:13,color:'var(--text3)',marginBottom:8}}>选择心情</div>
+          <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+            {MOODS.map(m2=><div key={m2.key} style={{cursor:'pointer',textAlign:'center',padding:'8px 12px',borderRadius:12,background:mood===m2.key?'var(--primary-light)':'transparent',border:mood===m2.key?'1px solid var(--primary)':'1px solid transparent'}} onClick={()=>{setMood(m2.key);setShowMood(false)}}>
+              <div style={{fontSize:28}}>{m2.emoji}</div><div style={{fontSize:10,color:'var(--text3)'}}>{m2.label}</div>
+            </div>)}
+          </div>
+        </div>}
+        {images.length>0 && <div className="img-upload-area" style={{marginTop:12}}>
+          {images.map((img,i)=><div key={i} className="img-thumb"><img src={img} alt=""/><button className="img-del" onClick={()=>removeImage(i)}>×</button></div>)}
+        </div>}
+      </div>
+      <div className="editor-footer">
+        <button className="ef-btn" onClick={()=>setShowWeather(!showWeather)}>{Icons.weather} {weather?WEATHER_TYPES.find(w=>w.key===weather)?.label:'天气'}</button>
+        <button className="ef-btn" onClick={()=>setShowMood(!showMood)}>{Icons.mood} {mood?MOODS.find(m2=>m2.key===mood)?.emoji:''}</button>
+        <button className="ef-btn" onClick={()=>fileRef.current?.click()}>{Icons.camera} 图片</button>
+        <input ref={fileRef} type="file" accept="image/*" multiple style={{display:'none'}} onChange={handleImageUpload}/>
+        <span className="word-count">{content.length}字</span>
+        <button className="ef-save" onClick={handleSave}>保存</button>
+      </div>
+      {showDetail && <div className="modal-overlay" onClick={()=>setShowDetail(false)}>
+        <div className="modal-box" onClick={e=>e.stopPropagation()}>
+          <h3 style={{marginBottom:16,fontSize:16}}>日记详情</h3>
+          <div className="detail-row"><span className="dl">日记时间</span><span className="dr">{curDate} {timeStr}</span></div>
+          <div className="detail-row"><span className="dl">记录时间</span><span className="dr">{createdAt?new Date(createdAt).toLocaleString('zh-CN'):''}</span></div>
+          <div className="detail-row"><span className="dl">更新日期</span><span className="dr">{updatedAt?new Date(updatedAt).toLocaleString('zh-CN'):'-'}</span></div>
+          <button style={{marginTop:16,padding:'8px 24px',borderRadius:20,border:'none',background:'var(--primary)',color:'#fff',cursor:pointer,fontSize:14}} onClick={()=>setShowDetail(false)}>关闭</button>
+        </div>
+      </div>}
+      {showTimePicker && <TimePicker initialH={dateObj.getHours()} initialM={dateObj.getMinutes()} onConfirm={handleTimeConfirm} onCancel={()=>setShowTimePicker(false)}/>}
+      {showDatePicker && <DatePickerModal initialDate={dateObj} onConfirm={handleDateConfirm} onCancel={()=>setShowDatePicker(false)}/>}
+    </div>
+  );
+}
+
+// === Time Picker (24h dual-ring clock) ===
+function TimePicker({initialH,initialM,onConfirm,onCancel}){
+  const [mode,setMode] = useState('hour');
+  const [hour,setHour] = useState(initialH||0);
+  const [minute,setMinute] = useState(initialM||0);
+  const svgRef = useRef(null);
+
+  const cx=120,cy=120,outerR=95,innerR=55;
+
+  const handleClockClick=(e)=>{
+    const svg=svgRef.current;
+    if(!svg)return;
+    const rect=svg.getBoundingClientRect();
+    const x=e.clientX-rect.left-rect.width/2;
+    const y=e.clientY-rect.top-rect.height/2;
+    const dist=Math.sqrt(x*x+y*y);
+    let angle=Math.atan2(y,x)*180/Math.PI+90;
+    if(angle<0)angle+=360;
+
+    if(mode==='hour'){
+      const isInner=dist<75;
+      if(isInner){
+        let h=Math.round(angle/30);
+        if(h===0)h=24;
+        else h=h+12;
+        if(h>24)h=24;
+        setHour(h);
+      }else{
+        let h=Math.round(angle/30);
+        if(h===0)h=12;
+        setHour(h);
+      }
+    }else{
+      let m=Math.round(angle/6);
+      if(m===60)m=0;
+      m=Math.round(m/5)*5;
+      if(m>=60)m=0;
+      setMinute(m);
+    }
+  };
+
+  const handleDrag=(e)=>{
+    if(e.buttons===1)handleClockClick(e);
+  };
+
+  const displayH=mode==='hour'?hour:hour;
+  const displayM=mode==='minute'?minute:minute;
+  const handAngle=mode==='hour'?(hour%12)*30:minute*6;
+
+  const outerHours=Array.from({length:12},(_, i)=>i+1);
+  const innerHours=Array.from({length:12},(_, i)=>i+13>24?0:i+13);
+
+  const outerMinutes=Array.from({length:12},(_, i)=>i*5);
+
+  return (
+    <div className="time-picker-modal">
+      <div className="time-picker-box">
+        <div className="time-display" onClick={()=>setMode(mode==='hour'?'minute':'hour')}>
+          <span className={mode==='hour'?'time-active':''}>{pad(displayH)}</span>
+          <span className="time-sep"> : </span>
+          <span className={mode==='minute'?'time-active':''}>{pad(displayM)}</span>
+        </div>
+        <svg ref={svgRef} width="240" height="240" viewBox="0 0 240 240" style={{cursor:'pointer'}} onClick={handleClockClick} onMouseMove={handleDrag}>
+          <circle cx={cx} cy={cy} r={outerR+10} fill="var(--bg2)" stroke="var(--border)" strokeWidth="1"/>
+          {/* Tick marks */}
+          {Array.from({length:24},(_, i)=>{
+            const a=(i*15-90)*Math.PI/180;
+            const r1=outerR-2,r2=outerR-8;
+            return <line key={i} x1={cx+Math.cos(a)*r1} y1={cy+Math.sin(a)*r1} x2={cx+Math.cos(a)*r2} y2={cy+Math.sin(a)*r2} stroke="var(--text3)" strokeWidth="1" opacity="0.3"/>;
+          })}
+          {/* Labels */}
+          {mode==='hour'?<>
+            <text x={cx} y={28} textAnchor="middle" fontSize="10" fill="var(--text3)">上午</text>
+            <text x={cx} y={232} textAnchor="middle" fontSize="10" fill="var(--text3)">下午</text>
+            {outerHours.map((h,i)=>{
+              const a=((i+1)*30-90)*Math.PI/180;
+              const x=cx+Math.cos(a)*outerR;
+              const y=cy+Math.sin(a)*outerR;
+              const sel=hour===h;
+              return <g key={h}>
+                {sel&&<circle cx={x} cy={y} r="16" fill="var(--primary)"/>}
+                <text x={x} y={y+5} textAnchor="middle" fontSize="18" fill={sel?'#fff':'var(--text)'} fontWeight={sel?'700':'400'}>{h}</text>
+              </g>;
+            })}
+            {innerHours.map((h,i)=>{
+              const a=((i+1)*30-90)*Math.PI/180;
+              const x=cx+Math.cos(a)*innerR;
+              const y=cy+Math.sin(a)*innerR;
+              const sel=hour===h;
+              return <g key={h}>
+                {sel&&<circle cx={x} cy={y} r="14" fill="var(--primary)"/>}
+                <text x={x} y={y+4} textAnchor="middle" fontSize="14" fill={sel?'#fff':'var(--text2)'} fontWeight={sel?'700':'400'}>{h===0?'0':h}</text>
+              </g>;
+            })}
+          </>:<>
+            {outerMinutes.map((m2,i)=>{
+              const a=(i*30-90)*Math.PI/180;
+              const x=cx+Math.cos(a)*outerR;
+              const y=cy+Math.sin(a)*outerR;
+              const sel=minute===m2;
+              return <g key={m2}>
+                {sel&&<circle cx={x} cy={y} r="16" fill="var(--primary)"/>}
+                <text x={x} y={y+5} textAnchor="middle" fontSize="16" fill={sel?'#fff':'var(--text)'} fontWeight={sel?'700':'400'}>{pad(m2)}</text>
+              </g>;
+            })}
+          </>}
+          {/* Hand */}
+          {(()=>{
+            const a2=(handAngle-90)*Math.PI/180;
+            const r3=mode==='hour'?outerR-15:outerR-15;
+            const hx=cx+Math.cos(a2)*r3;
+            const hy=cy+Math.sin(a2)*r3;
+            return <line x1={cx} y1={cy} x2={hx} y2={hy} stroke="var(--primary)" strokeWidth="2" strokeLinecap="round"/>;
+          })()}
+          <circle cx={cx} cy={cy} r="4" fill="var(--primary)"/>
+        </svg>
+        <div style={{display:'flex',gap:16,justifyContent:'center',marginTop:16}}>
+          <button style={{padding:'8px 28px',borderRadius:20,border:'none',background:'var(--bg2)',color:'var(--text2)',cursor:pointer,fontSize:14}} onClick={onCancel}>取消</button>
+          <button style={{padding:'8px 28px',borderRadius:20,border:'none',background:'var(--primary)',color:'#fff',cursor:pointer,fontSize:14}} onClick={()=>onConfirm(hour,minute)}>确定</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === Date Picker Modal ===
+function DatePickerModal({initialDate,onConfirm,onCancel}){
+  const [viewDate,setViewDate] = useState(()=>({y:initialDate.getFullYear(),m:initialDate.getMonth()+1}));
+  const [selected,setSelected] = useState({y:initialDate.getFullYear(),m:initialDate.getMonth()+1,d:initialDate.getDate()});
+
+  const days=useMemo(()=>{
+    const {y,m}=viewDate;
+    const first=new Date(y,m-1,1);
+    const last=new Date(y,m,0);
+    const startDay=first.getDay();
+    const total=last.getDate();
+    const prevLast=new Date(y,m-1,0).getDate();
+    const cells=[];
+    for(let i=startDay-1;i>=0;i--)cells.push({d:prevLast-i,other:true,m:m-1,y:m===1?y-1:y});
+    for(let i=1;i<=total;i++)cells.push({d:i,other:false,m,y});
+    const rem=7-cells.length%7;
+    if(rem<7)for(let i=1;i<=rem;i++)cells.push({d:i,other:true,m:m+1>12?1:m+1,y:m===12?y+1:y});
+    return cells;
+  },[viewDate]);
+
+  const prev=()=>setViewDate(p=>p.m===1?{y:p.y-1,m:12}:{y:p.y,m:p.m-1});
+  const next=()=>setViewDate(p=>p.m===12?{y:p.y+1,m:1}:{y:p.y,m:p.m+1});
+
+  const title=`${viewDate.y}年${viewDate.m}月`;
+  const lunarInfo=Lunar.getDisplay(selected.y,selected.m,selected.d);
+
+  return (
+    <div className="date-picker-modal" onClick={onCancel}>
+      <div className="date-picker-box" onClick={e=>e.stopPropagation()}>
+        <div className="cal-header" style={{padding:'0 0 12px'}}>
+          <button className="nav-arrow" onClick={prev}>{Icons.left}</button>
+          <div className="month-title" style={{fontSize:16}}>{title}</div>
+          <button className="nav-arrow" onClick={next}>{Icons.right}</button>
+        </div>
+        <div className="weekdays" style={{padding:0}}>{DAYS.map(d=><span key={d}>{d}</span>)}</div>
+        <div className="days-grid" style={{padding:0}}>
+          {days.map((c,i)=>{
+            const isSel=selected.y===c.y&&selected.m===c.m&&selected.d===c.d&&!c.other;
+            return(
+              <div key={i} className={'day-cell'+(c.other?' other-month':'')} style={{aspectRatio:'1',cursor:'pointer'}} onClick={()=>!c.other&&setSelected({y:c.y,m:c.m,d:c.d})}>
+                <div className="day-num" style={isSel?{background:'var(--primary)',color:'#fff',width:28,height:28,borderRadius:'50%',display:'flex',alignItems:'center',justifyContent:center'}:{}}>{c.d}</div>
+                {!c.other&&c.d===1&&<div className="lunar-text" style={{fontSize:8}}>{Lunar.getDisplay(c.y,c.m,1)}</div>}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{textAlign:'center',fontSize:12,color:'var(--text3)',margin:'8px 0'}}>{selected.y}年{selected.m}月{selected.d}日 {lunarInfo}</div>
+        <div style={{display:'flex',gap:12,justifyContent:'center',marginTop:12}}>
+          <button style={{padding:'8px 28px',borderRadius:20,border:'none',background:'var(--bg2)',color:'var(--text2)',cursor:pointer,fontSize:14}} onClick={onCancel}>取消</button>
+          <button style={{padding:'8px 28px',borderRadius:20,border:'none',background:'var(--primary)',color:'#fff',cursor:pointer,fontSize:14}} onClick={()=>onConfirm(selected.y,selected.m,selected.d)}>确定</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === Accounting Page ===
+function AccountingPage({transactions,onAdd,onDelete}){
+  const [curMonth,setCurMonth] = useState(()=>{const d=new Date();return{y:d.getFullYear(),m:d.getMonth()}});
+  const [showForm,setShowForm] = useState(false);
+  const [txType,setTxType] = useState('expense');
+  const [amount,setAmount] = useState('');
+  const [category,setCategory] = useState('');
+  const [note,setNote] = useState('');
+  const [txDate,setTxDate] = useState(today());
+
+  const prev=()=>setCurMonth(p=>p.m===0?{y:p.y-1,m:11}:{y:p.y,m:p.m-1});
+  const next=()=>setCurMonth(p=>p.m===11?{y:p.y+1,m:0}:{y:p.y,m:p.m+1});
+
+  const monthTx=useMemo(()=>{
+    const prefix=`${curMonth.y}-${pad(curMonth.m+1)}`;
+    return transactions.filter(t=>t.date.startsWith(prefix));
+  },[transactions,curMonth]);
+
+  const summary=useMemo(()=>{
+    let income=0,expense=0;
+    monthTx.forEach(t=>{if(t.type==='income')income+=t.amount;else expense+=t.amount});
+    return{income,expense,balance:income-expense};
+  },[monthTx]);
+
+  const grouped=useMemo(()=>{
+    const g={};
+    monthTx.forEach(t=>{if(!g[t.date])g[t.date]=[];g[t.date].push(t)});
+    return Object.entries(g).sort((a,b)=>b[0].localeCompare(a[0]));
+  },[monthTx]);
+
+  const handleSubmit=()=>{
+    if(!amount||!category)return;
+    onAdd({type:txType,amount:parseFloat(amount),category,note,date:txDate});
+    setAmount('');setCategory('');setNote('');setShowForm(false);
+  };
+
+  const cats=txType==='expense'?EXPENSE_CATS:INCOME_CATS;
+  const title=`${curMonth.y}年${curMonth.m+1}月`;
+
+  return (
+    <div>
+      <div className="month-switcher">
+        <button className="ms-arrow" onClick={prev}>{Icons.left}</button>
+        <div className="ms-title">{title}</div>
+        <button className="ms-arrow" onClick={next}>{Icons.right}</button>
+      </div>
+      <div className="acc-summary">
+        <div className="acc-summary-card"><div className="label">收入</div><div className="value income">¥{summary.income.toFixed(2)}</div></div>
+        <div className="acc-summary-card"><div className="label">支出</div><div className="value expense">¥{summary.expense.toFixed(2)}</div></div>
+        <div className="acc-summary-card"><div className="label">结余</div><div className="value balance">¥{summary.balance.toFixed(2)}</div></div>
+      </div>
+      <div style={{padding:'0 16px'}}>
+        <button style={{width:'100%',padding:'10px',borderRadius:10,border:'1px solid var(--primary)',background:'var(--primary-light)',color:'var(--primary)',fontSize:14,fontWeight:600,cursor:pointer,fontFamily:'var(--font)'}} onClick={()=>{setShowForm(!showForm);setTxType('expense')}}>{showForm?'收起':'记一笔'} +</button>
+      </div>
+      {showForm && <div className="acc-form">
+        <div className="acc-tabs">
+          <button className={'tab'+(txType==='expense'?' active':'')} onClick={()=>{setTxType('expense');setCategory('')}}>支出</button>
+          <button className={'tab'+(txType==='income'?' active':'')} onClick={()=>{setTxType('income');setCategory('')}}>收入</button>
+        </div>
+        <div className="form-row"><label>金额</label><input type="number" placeholder="0.00" value={amount} onChange={e=>setAmount(e.target.value)} step="0.01"/></div>
+        <div style={{marginBottom:12}}>
+          <div style={{fontSize:13,color:'var(--text3)',marginBottom:6}}>分类</div>
+          <div className="cat-grid">{cats.map(c=><div key={c} className={'cat-item'+(category===c?' selected':'')} onClick={()=>setCategory(c)}>{CAT_ICONS[c]} {c}</div>)}</div>
+        </div>
+        <div className="form-row"><label>备注</label><input placeholder="可选" value={note} onChange={e=>setNote(e.target.value)}/></div>
+        <div className="form-row"><label>日期</label><input type="date" value={txDate} onChange={e=>setTxDate(e.target.value)}/></div>
+        <button style={{width:'100%',padding:'10px',borderRadius:10,border:'none',background:'var(--primary)',color:'#fff',fontSize:14,fontWeight:600,cursor:pointer,marginTop:8,fontFamily:'var(--font)'}} onClick={handleSubmit}>确认</button>
+      </div>}
+      <div className="tx-list" style={{marginTop:16}}>
+        {grouped.map(([date,txs])=>(
+          <div key={date}>
+            <div className="tx-group-header">{date} {DAYS[new Date(date).getDay()]?'周'+DAYS[new Date(date).getDay()]:''}</div>
+            {txs.map(tx=>(
+              <div key={tx.id} className="tx-item">
+                <div className="tx-icon">{CAT_ICONS[tx.category]||'📦'}</div>
+                <div className="tx-info"><div className="tx-cat">{tx.category}</div>{tx.note&&<div className="tx-note">{tx.note}</div>}</div>
+                <div className={'tx-amount '+tx.type}>{tx.type==='income'?'+':'-'}¥{tx.amount.toFixed(2)}</div>
+                <button style={{border:'none',background:'none',cursor:pointer,color:'var(--text3)',padding:4}} onClick={()=>{if(confirm('确认删除?'))onDelete(tx.id)}}>{Icons.close}</button>
+              </div>
+            ))}
+          </div>
+        ))}
+        {grouped.length===0&&<div style={{textAlign:'center',padding:'40px 0',color:'var(--text3)'}}>暂无记录</div>}
+      </div>
+    </div>
+  );
+}
+
+// === Stats Page ===
+function StatsPage({diaries,transactions,budget}){
+  const [curMonth,setCurMonth] = useState(()=>{const d=new Date();return{y:d.getFullYear(),m:d.getMonth()}});
+  const prev=()=>setCurMonth(p=>p.m===0?{y:p.y-1,m:11}:{y:p.y,m:p.m-1});
+  const next=()=>setCurMonth(p=>p.m===11?{y:p.y+1,m:0}:{y:p.y,m:p.m+1});
+
+  const monthTx=useMemo(()=>{
+    const prefix=`${curMonth.y}-${pad(curMonth.m+1)}`;
+    return transactions.filter(t=>t.date.startsWith(prefix));
+  },[transactions,curMonth]);
+
+  const expenseByCat=useMemo(()=>{
+    const m={};
+    monthTx.filter(t=>t.type==='expense').forEach(t=>{m[t.category]=(m[t.category]||0)+t.amount});
+    return Object.entries(m).sort((a,b)=>b[1]-a[1]);
+  },[monthTx]);
+
+  const totalExpense=expenseByCat.reduce((s,e)=>s+e[1],0);
+
+  const dailyExpense=useMemo(()=>{
+    const days=new Date(curMonth.y,curMonth.m+1,0).getDate();
+    const arr=Array.from({length:days},(_, i)=>{
+      const key=`${curMonth.y}-${pad(curMonth.m+1)}-${pad(i+1)}`;
+      return monthTx.filter(t=>t.type==='expense'&&t.date===key).reduce((s,t)=>s+t.amount,0);
+    });
+    return arr;
+  },[monthTx,curMonth]);
+
+  const maxDaily=Math.max(...dailyExpense,1);
+
+  const moodCurve=useMemo(()=>{
+    const moodScores={great:5,good:4,ok:3,bad:2,awful:1};
+    const days=new Date(curMonth.y,curMonth.m+1,0).getDate();
+    const arr=[];
+    for(let i=1;i<=days;i++){
+      const key=`${curMonth.y}-${pad(curMonth.m+1)}-${pad(i)}`;
+      const d=diaries[key];
+      if(d&&d.mood&&moodScores[d.mood])arr.push({day:i,score:moodScores[d.mood]});
+    }
+    return arr;
+  },[diaries,curMonth]);
+
+  const totalIncome=monthTx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+
+  const pieColors=['#3ECFC8','#FF7043','#42A5F5','#FFA726','#AB47BC','#66BB6A','#EF5350','#8D6E63'];
+
+  const renderPie=()=>{
+    if(expenseByCat.length===0)return <div style={{textAlign:'center',color:'var(--text3)',padding:20}}>暂无支出数据</div>;
+    let cumAngle=0;
+    const paths=expenseByCat.map(([cat,val],i)=>{
+      const angle=(val/totalExpense)*360;
+      const startAngle=cumAngle;
+      cumAngle+=angle;
+      const startRad=(startAngle-90)*Math.PI/180;
+      const endRad=(startAngle+angle-90)*Math.PI/180;
+      const x1=80+70*Math.cos(startRad);
+      const y1=80+70*Math.sin(startRad);
+      const x2=80+70*Math.cos(endRad);
+      const y2=80+70*Math.sin(endRad);
+      const large=angle>180?1:0;
+      const path=`M80,80 L${x1},${y1} A70,70 0 ${large},1 ${x2},${y2} Z`;
+      return <path key={i} d={path} fill={pieColors[i%pieColors.length]} opacity="0.85"/>;
+    });
+    return(
+      <div style={{display:'flex',alignItems:'center',gap:12}}>
+        <svg width="160" height="160" viewBox="0 0 160 160">{paths}</svg>
+        <div style={{flex:1}}>
+          {expenseByCat.map(([cat,val],i)=>(
+            <div key={i} style={{display:'flex',alignItems:'center',gap:6,marginBottom:4,fontSize:12}}>
+              <div style={{width:10,height:10,borderRadius:2,background:pieColors[i%pieColors.length]}}/>
+              <span style={{color:'var(--text2)'}}>{cat}</span>
+              <span style={{marginLeft:'auto',color:'var(--text)',fontWeight:500}}>¥{val.toFixed(0)}</span>
+              <span style={{color:'var(--text3)'}}>({(val/totalExpense*100).toFixed(0)}%)</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const renderBarChart=()=>{
+    const w=320,h=120,pad2=20;
+    const barW=(w-pad2*2)/dailyExpense.length-1;
+    return(
+      <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} style={{overflow:'visible'}}>
+        {dailyExpense.map((v,i)=>{
+          const bh=(v/maxDaily)*(h-pad2*2);
+          const x=pad2+i*(barW+1);
+          const y=h-pad2-bh;
+          return <rect key={i} x={x} y={y} width={Math.max(barW,2)} height={bh} fill="var(--primary)" rx="1" opacity="0.7"/>;
+        })}
+        <line x1={pad2} y1={h-pad2} x2={w-pad2} y2={h-pad2} stroke="var(--border)" strokeWidth="1"/>
+      </svg>
+    );
+  };
+
+  const renderMoodCurve=()=>{
+    if(moodCurve.length<2)return <div style={{textAlign:'center',color:'var(--text3)',padding:20}}>暂无心情数据</div>;
+    const w=320,h=100,pad2=20;
+    const points=moodCurve.map(({day,score})=>{
+      const x=pad2+(day-1)/(30-1)*(w-pad2*2);
+      const y=h-pad2-(score-1)/4*(h-pad2*2);
+      return `${x},${y}`;
+    }).join(' ');
+    return(
+      <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
+        <polyline points={points} fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+        {moodCurve.map(({day,score},i)=>{
+          const x=pad2+(day-1)/(30-1)*(w-pad2*2);
+          const y=h-pad2-(score-1)/4*(h-pad2*2);
+          return <circle key={i} cx={x} cy={y} r="3" fill="var(--primary)"/>;
+        })}
+      </svg>
+    );
+  };
+
+  const title=`${curMonth.y}年${curMonth.m+1}月`;
+
+  return(
+    <div>
+      <div className="month-switcher">
+        <button className="ms-arrow" onClick={prev}>{Icons.left}</button>
+        <div className="ms-title">{title}</div>
+        <button className="ms-arrow" onClick={next}>{Icons.right}</button>
+      </div>
+      <div className="stats-section">
+        <div className="stats-card">
+          <h3>月度概览</h3>
+          <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+            <div><span style={{fontSize:12,color:'var(--text3)'}}>收入</span><div style={{fontSize:18,fontWeight:700,color:'var(--income)'}}>¥{totalIncome.toFixed(2)}</div></div>
+            <div><span style={{fontSize:12,color:'var(--text3)'}}>支出</span><div style={{fontSize:18,fontWeight:700,color:'var(--expense)'}}>¥{totalExpense.toFixed(2)}</div></div>
+            {budget>0&&<div style={{gridColumn:'1/3'}}><span style={{fontSize:12,color:'var(--text3)'}}>预算剩余</span><div style={{fontSize:16,fontWeight:600,color:budget-totalExpense>0?'var(--income)':'var(--danger)'}}>¥{(budget-totalExpense).toFixed(2)}</div></div>}
+          </div>
+        </div>
+        <div className="stats-card">
+          <h3>支出分类</h3>
+          {renderPie()}
+        </div>
+        <div className="stats-card">
+          <h3>每日支出</h3>
+          {renderBarChart()}
+        </div>
+        <div className="stats-card">
+          <h3>心情曲线</h3>
+          {renderMoodCurve()}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// === Settings Page ===
+function SettingsPage({theme,setTheme,budget,setBudget,diaries,transactions,setDiaries,setTransactions}){
+  const [showBudget,setShowBudget] = useState(false);
+  const [budgetInput,setBudgetInput] = useState(String(budget));
+  const [showConfirm,setShowConfirm] = useState(null);
+  const fileRef = useRef(null);
+
+  const exportData=()=>{
+    const data={diaries,transactions,budget,exportedAt:new Date().toISOString()};
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download=`diary_backup_${today()}.json`;a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const importData=(e)=>{
+    const file=e.target.files[0];
+    if(!file)return;
+    const reader=new FileReader();
+    reader.onload=(ev)=>{
+      try{
+        const data=JSON.parse(ev.target.result);
+        if(data.diaries)setDiaries(data.diaries);
+        if(data.transactions)setTransactions(data.transactions);
+        if(data.budget!==undefined)setBudget(data.budget);
+        alert('导入成功');
+      }catch(err){alert('导入失败：文件格式错误')}
+    };
+    reader.readAsText(file);
+    e.target.value='';
+  };
+
+  const clearAll=()=>{
+    setDiaries({});setTransactions([]);setBudget(0);
+    LS.del('diaries');LS.del('transactions');LS.del('budget');
+    setShowConfirm(null);
+    alert('数据已清除');
+  };
+
+  return(
+    <div className="settings-list">
+      <div className="settings-group">
+        <div className="settings-item">
+          <span className="si-label">深色模式</span>
+          <button className={'toggle-switch'+(theme==='dark'?' on':'')} onClick={()=>setTheme(theme==='dark'?'light':'dark')}/>
+        </div>
+      </div>
+      <div className="settings-group">
+        <div className="settings-item" onClick={()=>{setShowBudget(true);setBudgetInput(String(budget))}}>
+          <span className="si-label">月度预算</span>
+          <span className="si-value">¥{budget||'未设置'}</span>
+        </div>
+      </div>
+      {showBudget && <div className="modal-overlay" onClick={()=>setShowBudget(false)}>
+        <div className="modal-box" onClick={e=>e.stopPropagation()}>
+          <h3 style={{marginBottom:16}}>设置月度预算</h3>
+          <input type="number" value={budgetInput} onChange={e=>setBudgetInput(e.target.value)} placeholder="输入预算金额" style={{width:'100%',padding:'10px 14px',borderRadius:10,border:'1px solid var(--border)',fontSize:16,background:'var(--bg)',color:'var(--text)',outline:'none',fontFamily:'var(--font)'}}/>
+          <div style={{display:'flex',gap:12,justifyContent:'center',marginTop:16}}>
+            <button style={{padding:'8px 28px',borderRadius:20,border:'none',background:'var(--bg2)',color:'var(--text2)',cursor:pointer}} onClick={()=>setShowBudget(false)}>取消</button>
+            <button style={{padding:'8px 28px',borderRadius:20,border:'none',background:'var(--primary)',color:'#fff',cursor:pointer}} onClick={()=>{setBudget(parseFloat(budgetInput)||0);setShowBudget(false)}}>确定</button>
+          </div>
+        </div>
+      </div>}
+      <div className="settings-group">
+        <div className="settings-item" onClick={exportData}>
+          <span className="si-label">导出数据 (JSON)</span>
+          <span className="si-arrow">›</span>
+        </div>
+        <div className="settings-item" onClick={()=>fileRef.current?.click()}>
+          <span className="si-label">导入数据</span>
+          <span className="si-arrow">›</span>
+          <input ref={fileRef} type="file" accept=".json" style={{display:'none'}} onChange={importData}/>
+        </div>
+        <div className="settings-item" onClick={()=>setShowConfirm('clear')}>
+          <span className="si-label" style={{color:'var(--danger)'}}>清除所有数据</span>
+          <span className="si-arrow">›</span>
+        </div>
+      </div>
+      <div className="settings-group">
+        <div className="settings-item">
+          <span className="si-label">关于</span>
+          <span className="si-value">一本日记 v1.0</span>
+        </div>
+        <div className="settings-item">
+          <span className="si-label">数据存储</span>
+          <span className="si-value">本地 localStorage</span>
+        </div>
+        <div className="settings-item">
+          <span className="si-label">日记数</span>
+          <span className="si-value">{Object.keys(diaries).length} 篇</span>
+        </div>
+        <div className="settings-item">
+          <span className="si-label">记账数</span>
+          <span className="si-value">{transactions.length} 笔</span>
+        </div>
+      </div>
+      {showConfirm && <div className="modal-overlay" onClick={()=>setShowConfirm(null)}>
+        <div className="modal-box confirm-dialog" onClick={e=>e.stopPropagation()}>
+          <h3>确认</h3>
+          <p>确定要清除所有数据吗？此操作不可恢复。</p>
+          <div className="btns">
+            <button className="btn-cancel" onClick={()=>setShowConfirm(null)}>取消</button>
+            <button className="btn-ok" onClick={clearAll}>确定清除</button>
+          </div>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+// === Render ===
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
